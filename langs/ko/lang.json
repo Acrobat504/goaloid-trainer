@@ -1,0 +1,20 @@
+{
+  "code": "ko",
+  "name": "한국어",
+  "source": {
+    "type": "zip_url",
+    "url": "https://zenodo.org/api/records/4916302/files/CSD.zip/content",
+    "name": "CSD.zip",
+    "members": "CSD/korean/wav/"
+  },
+  "rvc_pitch": -12,
+  "test_prefixes": [
+    "kr001a_01",
+    "kr007a_01",
+    "kr013a_01",
+    "kr019a_01",
+    "kr025a_01"
+  ],
+  "phonemizer": "OpenUtau.Core.DiffSinger.DiffSingerKoreanPhonemizer",
+  "credit": "CSD (Children's Song Dataset) 한국어 50곡×2키 — Soonbeom Choi, Wonil Kim, Saebyul Park, Sangeon Yong, Juhan Nam, https://zenodo.org/records/4916302 , CC BY-NC-SA 4.0"
+}
