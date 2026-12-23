@@ -223,7 +223,7 @@ STATE = {"단계": "준비 중", "acoustic": "대기", "variance": "대기"}
 
 def write_progress(final=False):
     a, v = last_step("Goa_ko_acoustic"), last_step("Goa_ko_variance")
-    lines = [f"고아로이드 KO v2 Kaggle 학습 — 마지막 갱신 {now()} (한국 시간, 시작 후 {hours():.1f}시간)",
+    lines = [f"{VB_DISPLAY} Kaggle 학습 — 마지막 갱신 {now()} (한국 시간, 시작 후 {hours():.1f}시간)",
              f"지금 단계: {STATE['단계']}",
              f"음향 모델(목소리): {a} / {ACOUSTIC_STEPS} 스텝 저장됨 — {STATE['acoustic']}",
              f"변이 모델(길이·음높이·표현): {v} / {VARIANCE_STEPS} 스텝 저장됨 — {STATE['variance']}",
@@ -255,8 +255,9 @@ APPLIO_HF = "https://huggingface.co/IAHispano/Applio/resolve/main/Resources"
 def load_langs():
     """학습할 언어 팩 읽기 (GOA_LANGS="ko,en" 처럼 고르고, 비우면 langs/ 안 전부)"""
     want = [x.strip() for x in os.environ.get("GOA_LANGS", "").split(",") if x.strip()]
-    codes = want or sorted(d for d in os.listdir(os.path.join(REPO, "langs"))
-                           if os.path.exists(os.path.join(REPO, "langs", d, "lang.json")))
+    codes = want or sorted((d for d in os.listdir(os.path.join(REPO, "langs"))
+                            if os.path.exists(os.path.join(REPO, "langs", d, "lang.json"))),
+                           key=lambda c: (c != "ko", c))      # 고르지 않으면 한국어를 맨 앞(기본 음소화기)으로
     langs = []
     for c in codes:
         d = os.path.join(REPO, "langs", c)
@@ -741,7 +742,7 @@ _onnxsim.simplify = _simplify_no_meta
     vbzip = shutil.make_archive(os.path.join(OUT, VB_NAME), "zip", VBROOT, VB_NAME)
     summary = os.path.join(OUT, "결과_요약.txt")
     open(summary, "w", encoding="utf-8").write(
-        f"고아로이드 KO v2 (Kaggle) — {now()} 완료, 걸린 시간 {hours():.1f}시간\n"
+        f"{VB_DISPLAY} (Kaggle) — {now()} 완료, 걸린 시간 {hours():.1f}시간\n"
         f"음향 모델: {a_step} / {ACOUSTIC_STEPS} 스텝\n"
         f"변이 모델: {v_step} / {VARIANCE_STEPS} 스텝\n\n"
         f"설치 방법\n"
