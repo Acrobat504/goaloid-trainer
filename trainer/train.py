@@ -271,6 +271,91 @@ def load_langs():
     return langs
 
 
+def download_gdrive(fid, dst):
+    """공개 구글 드라이브 파일 받기 (큰 파일의 '바이러스 검사 불가' 확인도 건너뜀). 안 되면 gdown 으로"""
+    try:
+        download(f"https://drive.usercontent.google.com/download?id={fid}&export=download&confirm=t", dst)
+        if zipfile.is_zipfile(dst):
+            return
+    except Exception as e:
+        log(f"구글 드라이브 직접 받기 실패({e}) → gdown 으로 다시 시도")
+    run([sys.executable, "-m", "pip", "install", "-q", "gdown"])
+    run([sys.executable, "-m", "gdown", f"https://drive.google.com/uc?id={fid}", "-O", dst])
+    if not zipfile.is_zipfile(dst):
+        raise RuntimeError(f"구글 드라이브 파일({fid})을 zip 으로 받지 못했어요.")
+
+
+def extract_wavs(z, S, src):
+    """zip 안의 wav 꺼내기. members: 이 경로로 시작하는 것만 / rename: 정규식, rename_to: 새 이름 틀"""
+    pat = re.compile(S["rename"]) if S.get("rename") else None
+    with zipfile.ZipFile(z) as zf:
+        for n in zf.namelist():
+            if not n.lower().endswith(".wav") or (S.get("members") and not n.startswith(S["members"])):
+                continue
+            if pat:
+                m = pat.search(n)
+                if not m:
+                    continue
+                out = S["rename_to"].format(*m.groups())
+            else:
+                out = os.path.basename(n)
+            with zf.open(n) as fi, open(os.path.join(src, out), "wb") as fo:
+                shutil.copyfileobj(fi, fo)
+
+
+def fill_notes(L):
+    """음표 높이가 '?' 인 구간(PJS 처럼 라벨에 음높이가 없는 데이터)은 원본 노래의 음높이를 재서 채움.
+    음표마다 첫 음소(모음·N)의 유성 구간 음높이 중앙값 → 반음 단위로 반올림, 변환 피치(rvc_pitch)만큼 옮김"""
+    need = [r for r in L["segments"] if "?" in r["note_seq"].split()]
+    if not need:
+        return
+    try:
+        import parselmouth
+    except ImportError:
+        run([sys.executable, "-m", "pip", "install", "-q", "praat-parselmouth"])
+        import parselmouth
+    import numpy as np
+    names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+    shift = L.get("rvc_pitch", 0)
+    src = os.path.join(WORK, "src", L["code"])
+    f0s = {}
+    for r in need:
+        if r["song"] not in f0s:
+            snd = parselmouth.Sound(os.path.join(src, r["song"] + ".wav"))
+            p = snd.to_pitch_ac(time_step=0.005, pitch_floor=50, pitch_ceiling=1000)
+            f0s[r["song"]] = (np.array(p.xs()), p.selected_array["frequency"])
+        xs, f0 = f0s[r["song"]]
+        phs = r["ph_seq"].split()
+        durs = list(map(float, r["ph_dur"].split()))
+        nums = list(map(int, r["ph_num"].split()))
+        notes = r["note_seq"].split()
+        t, i, midis = float(r["t0"]), 0, []
+        for k, n in enumerate(nums):
+            g_start, first_end, g_end = t, t + durs[i], t + sum(durs[i:i + n])
+            midi = None
+            if notes[k] == "?":
+                for a, b in ((g_start, first_end), (g_start, g_end)):     # 첫 음소 → 안 되면 음표 전체
+                    v = f0[(xs >= a) & (xs < b) & (f0 > 0)]
+                    if len(v) >= 2:
+                        midi = 69 + 12 * np.log2(np.median(v) / 440.0) + shift
+                        break
+            midis.append(midi)
+            t, i = g_end, i + n
+        # 소리가 안 잡힌 음표(cl 등)는 앞 음표, 없으면 뒤 음표 높이
+        sung = [m for m in midis if m is not None]
+        if not sung:
+            raise RuntimeError(f"{r['name']}: 음높이를 하나도 못 쟀어요")
+        last = sung[0]
+        for k in range(len(notes)):
+            if notes[k] == "?":
+                m = midis[k] if midis[k] is not None else last
+                last = m
+                q = int(round(m))
+                notes[k] = f"{names[q % 12]}{q // 12 - 1}"
+        r["note_seq"] = " ".join(notes)
+    log(f"{L['name']} 음표 높이 {len(need)}구간을 원본 음높이로 채움")
+
+
 def get_source(L):
     """원본 노래를 WORK/src/<언어>/ 에 준비. 같은 zip 은 한 번만 받음"""
     src = os.path.join(WORK, "src", L["code"])
@@ -281,17 +366,16 @@ def get_source(L):
     if S["type"] == "kaggle_input":                 # Kaggle Input 에 직접 올린 원본
         for p in glob.glob(os.path.join(INPUT, "**", S.get("glob", "*.wav")), recursive=True):
             shutil.copy(p, src)
-    elif S["type"] == "zip_url":                    # 인터넷의 zip 에서 꺼내기
+    elif S["type"] in ("zip_url", "gdrive"):        # 인터넷(또는 공개 구글 드라이브)의 zip 에서 꺼내기
         z = os.path.join(WORK, "_dl_" + S.get("name", "source.zip"))
         if not os.path.exists(z):
-            log(f"{L['name']} 원본 받는 중: {S['url']}")
-            download(S["url"], z + ".part")
+            log(f"{L['name']} 원본 받는 중: {S.get('url') or S['id']}")
+            if S["type"] == "gdrive":
+                download_gdrive(S["id"], z + ".part")
+            else:
+                download(S["url"], z + ".part")
             os.replace(z + ".part", z)
-        with zipfile.ZipFile(z) as zf:
-            for n in zf.namelist():
-                if n.startswith(S["members"]) and n.endswith(".wav"):
-                    with zf.open(n) as fi, open(os.path.join(src, os.path.basename(n)), "wb") as fo:
-                        shutil.copyfileobj(fi, fo)
+        extract_wavs(z, S, src)
     else:
         raise RuntimeError(f"모르는 원본 종류: {S['type']}")
     missing = [s for s in L["songs"] if not os.path.exists(os.path.join(src, s + ".wav"))]
@@ -393,6 +477,7 @@ def build_lang_data(L):
             len(glob.glob(os.path.join(raw, "wavs", "*.wav"))) == len(L["segments"]):
         return
     os.makedirs(os.path.join(raw, "wavs"), exist_ok=True)
+    fill_notes(L)
     conv = os.path.join(WORK, "conv", L["code"])
     cur, rows = (None, None), []
     for r in L["segments"]:
@@ -454,8 +539,9 @@ def readme_text(langs, a_step, v_step):
 학습 코드: https://github.com/Acrobat504/goaloid-trainer
 
 [이용 조건]
-비상업적 이용만 가능해요. 학습 데이터(CSD)와 보코더가 CC BY-NC-SA 4.0 이라서,
+비상업적 이용만 가능해요. 보코더와 일부 학습 데이터(CSD)가 CC BY-NC-SA 4.0 이라서,
 이 보이스뱅크도 그 조건(비상업·출처 표시·같은 조건으로 공유)을 따라요.
+(다른 학습 데이터의 라이선스는 아래 출처에 함께 적었어요.)
 작품에 쓸 때는 "{VB_DISPLAY}" 와 아래 출처를 함께 적어 주세요.
 
 [목소리]
@@ -463,7 +549,7 @@ def readme_text(langs, a_step, v_step):
 
 [학습 데이터]
 {data}
-  (원본 음성을 Goa 목소리로 바꾸고, 음 높이를 남성 음역에 맞게 한 옥타브 내려 학습)
+  (원본 음성을 Goa 목소리로 바꿔 학습. 여성 노래는 남성 음역에 맞게 한 옥타브 내림)
 
 [사용한 프로그램·모델]
   - DiffSinger (openvpi) — Apache-2.0 — https://github.com/openvpi/DiffSinger
@@ -552,7 +638,9 @@ def main():
     # 데이터 작업자를 0개로 줄여도 학습이 멈추지 않게 (persistent_workers 는 작업자가 있을 때만)
     bt = os.path.join(DS, "basics", "base_task.py")
     t = open(bt, encoding="utf-8").read()
-    t2 = t.replace("persistent_workers=True", "persistent_workers=hparams['ds_workers'] > 0")
+    t2 = t.replace("persistent_workers=True", "persistent_workers=hparams['ds_workers'] > 0") \
+          .replace("prefetch_factor=hparams['dataloader_prefetch_factor'],",
+                   "prefetch_factor=hparams['dataloader_prefetch_factor'] if hparams['ds_workers'] > 0 else None,")
     if t2 != t:
         open(bt, "w", encoding="utf-8").write(t2)
     log(f"목표: 음향 모델 {ACOUSTIC_STEPS}스텝, 변이 모델 {VARIANCE_STEPS}스텝 (최대 {HARD_STOP_H}시간)")
@@ -773,18 +861,19 @@ _onnxsim.simplify = _simplify_no_meta
     STATE["단계"] = "완료"
 
 
-try:
+if __name__ == "__main__":      # 시험할 때는 함수만 불러다 쓸 수 있게 (Kaggle 노트북은 __main__ 으로 실행)
+  try:
     main()
-except Exception as e:
-    STATE["단계"] = "오류로 멈춤"
-    log(f"[오류] {e}")
-    raise
-finally:
-    try:
-        write_progress(final=True)
-        drive.put(PROGRESS, "진행상황.txt")
-        drive.put(LOG)
-        for f in glob.glob(os.path.join(WORK, "*_학습출력.txt")) + glob.glob(os.path.join(WORK, "내보내기_출력.txt")):
-            shutil.copy(f, OUT)
-    except Exception as e2:
-        print("마무리 오류:", e2, flush=True)
+  except Exception as e:
+      STATE["단계"] = "오류로 멈춤"
+      log(f"[오류] {e}")
+      raise
+  finally:
+      try:
+          write_progress(final=True)
+          drive.put(PROGRESS, "진행상황.txt")
+          drive.put(LOG)
+          for f in glob.glob(os.path.join(WORK, "*_학습출력.txt")) + glob.glob(os.path.join(WORK, "내보내기_출력.txt")):
+              shutil.copy(f, OUT)
+      except Exception as e2:
+          print("마무리 오류:", e2, flush=True)

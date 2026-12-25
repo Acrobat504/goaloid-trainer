@@ -1,0 +1,21 @@
+{
+  "code": "ja",
+  "name": "日本語",
+  "source": {
+    "type": "gdrive",
+    "id": "1hPHwOkSe2Vnq6hXrhVtzNskJjVMQmvN_",
+    "name": "PJS_corpus_ver1.1.zip",
+    "rename": "(\\d{3})_song\\.wav$",
+    "rename_to": "pjs{0}.wav"
+  },
+  "rvc_pitch": 0,
+  "test_prefixes": [
+    "pjs001_00",
+    "pjs025_00",
+    "pjs050_00",
+    "pjs075_00",
+    "pjs100_00"
+  ],
+  "phonemizer": "OpenUtau.Core.DiffSinger.DiffSingerJapanesePhonemizer",
+  "credit": "PJS (Phoneme-balanced Japanese Singing voice corpus) ver1.1 100곡 — Junya Koguchi, Shinnosuke Takamichi, https://sites.google.com/site/shinnosuketakamichi/research-topics/pjs_corpus , CC BY-SA 4.0 / 음소 라벨: PJS Manual Labels v2 (UtaUtaUtau), https://github.com/UtaUtaUtau/pjs-manual-labels , CC BY-SA 4.0"
+}

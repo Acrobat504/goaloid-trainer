@@ -19,7 +19,7 @@ MD = """# 고아로이드 학습기 (Kaggle)
 """
 
 CODE = '''# 학습할 언어 (저장소 langs/ 폴더 이름, 쉼표로 구분. 비우면 전부)
-LANGS = "ko,en"
+LANGS = "ko,en,ja"
 REPO = "Acrobat504/goaloid-trainer"
 BRANCH = "main"
 

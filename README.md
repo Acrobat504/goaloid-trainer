@@ -5,7 +5,7 @@
 공개된 노래 데이터(원본 가수의 녹음)를 **Goa** 목소리(Applio RVC 모델)로 바꾼 뒤, 언어별 라벨로 잘라 하나의 DiffSinger 음원으로 학습해요.
 이 저장소에는 **코드와 라벨만** 있어요. 원본 노래 음성, Goa RVC 모델, 완성된 보이스뱅크는 들어 있지 않아요.
 
-> **이용 조건 요약**: 학습 데이터(CSD)와 보코더가 **CC BY-NC-SA 4.0** 이라서, 이 코드로 만든 보이스뱅크는 **비상업적 이용만** 가능하고 출처 표시와 같은 조건 공유가 필요해요.
+> **이용 조건 요약**: 보코더와 한국어·영어 학습 데이터(CSD)가 **CC BY-NC-SA 4.0** 이라서, 이 코드로 만든 보이스뱅크는 **비상업적 이용만** 가능하고 출처 표시와 같은 조건 공유가 필요해요. 일본어 데이터(PJS)는 **CC BY-SA 4.0** 이에요.
 
 ## 지원 언어
 
@@ -13,8 +13,9 @@
 | --- | --- | --- | --- |
 | `langs/ko` 한국어 | CSD 한국어 50곡 × 2키 | 711구간 | DiffSinger Korean Phonemizer |
 | `langs/en` 영어 | CSD 영어 50곡 × 2키 | 660구간, 약 138분 | DiffSinger English Phonemizer |
+| `langs/ja` 일본어 | PJS 100곡 | 149구간, 약 27분 | DiffSinger Japanese Phonemizer |
 
-두 언어 모두 원본(여성 가수)을 한 옥타브 내려(-12) 남성 음역으로 학습해요. 가장 자연스러운 음역은 A2 ~ C4 근처예요.
+한국어·영어는 원본(여성 가수)을 한 옥타브 내려(-12) 남성 음역으로 학습해요. 일본어 원본은 남성 가수라 음높이를 그대로(0) 써요. 가장 자연스러운 음역은 A2 ~ C4 근처예요.
 
 ## 출처
 
@@ -26,6 +27,11 @@
   [zenodo.org/records/4916302](https://zenodo.org/records/4916302) — **CC BY-NC-SA 4.0**
   - `langs/*/segments.csv` 의 라벨은 CSD 원본 라벨을 바탕으로 만든 2차 저작물이라 같은 **CC BY-NC-SA 4.0** 을 따라요.
   - 바꾼 점: 음절 라벨을 음소 단위로 나누고 시간 정렬(초성·받침 분리), 음 높이를 한 옥타브(-12) 내림, 영어 음소를 ARPAbet 으로 바꿈, 쉼표에서 15초 안팎 구간으로 자름.
+- **PJS: Phoneme-balanced Japanese Singing voice corpus** ver1.1 — Junya Koguchi, Shinnosuke Takamichi.
+  [sites.google.com/site/shinnosuketakamichi/research-topics/pjs_corpus](https://sites.google.com/site/shinnosuketakamichi/research-topics/pjs_corpus) — **CC BY-SA 4.0**
+- **PJS Manual Labels** v2 — UtaUtaUtau. [github.com/UtaUtaUtau/pjs-manual-labels](https://github.com/UtaUtaUtau/pjs-manual-labels) — **CC BY-SA 4.0**
+  - `langs/ja/segments.csv` 는 이 라벨을 바탕으로 만들어 같은 **CC BY-SA 4.0** 을 따라요.
+  - 바꾼 점: 무성 모음 U·I 를 u·i 로, 성문 닫힘(gs)을 cl 로, 날숨(exh)을 AP 로 바꾸고 성대 떨림(vf)은 뒤 음소에 합침, 쉼표에서 15초 안팎 구간으로 자름. 라벨에 음높이가 없어서 음표 높이(`?`)는 학습할 때 원본 노래의 음높이를 재서 채워요.
 
 ### 사용한 프로그램·모델
 
@@ -62,12 +68,12 @@
 
 | 파일 | 내용 |
 | --- | --- |
-| `lang.json` | 언어 이름, 원본 받는 곳(`zip_url` 또는 `kaggle_input`), RVC 변환 피치, 검증용 구간, OpenUtau 음소화기, 출처 |
-| `segments.csv` | 구간마다 원본 곡 이름, 시작·끝 시각(`t0`, `t1`), 음소·길이·음표 라벨 (DiffSinger transcriptions 형식 + `song`, `t0`, `t1`) |
+| `lang.json` | 언어 이름, 원본 받는 곳(`zip_url`, `gdrive`(공개 구글 드라이브 파일 id) 또는 `kaggle_input`, 꺼낼 파일 이름 바꾸기 `rename`/`rename_to`), RVC 변환 피치, 검증용 구간, OpenUtau 음소화기, 출처 |
+| `segments.csv` | 구간마다 원본 곡 이름, 시작·끝 시각(`t0`, `t1`), 음소·길이·음표 라벨 (DiffSinger transcriptions 형식 + `song`, `t0`, `t1`). 음표 높이를 모르면 `?` 로 두면 학습기가 원본 음높이로 채워요 |
 | `dictionary.txt` | DiffSinger 학습용 음소 목록 |
 | `dsdict.yaml` | OpenUtau 사전 (음소 기호와 종류, 필요하면 단어별 발음). 언어 접두사(`ko/` 등)는 학습기가 붙여요 |
 
-`tools/` 에 CSD 라벨에서 `segments.csv` 를 만드는 도구가 있어요(`build_segments.py`, `align.py`, `align_en.py`, `extract_f0.py`).
+`tools/` 에 CSD 라벨에서 `segments.csv` 를 만드는 도구(`build_segments.py`, `align.py`, `align_en.py`, `extract_f0.py`)와 PJS 라벨에서 일본어 언어 팩을 만드는 도구(`build_segments_ja.py`)가 있어요.
 
 ## 이 저장소의 코드 라이선스
-`trainer/`, `tools/`, `notebook/` 의 코드 라이선스는 아직 정하지 않았어요. `langs/*/segments.csv` 등 CSD 에서 나온 라벨은 위에 적은 대로 CC BY-NC-SA 4.0 이에요.
+`trainer/`, `tools/`, `notebook/` 의 코드 라이선스는 아직 정하지 않았어요. CSD 에서 나온 라벨(`langs/ko`, `langs/en`)은 CC BY-NC-SA 4.0, PJS 에서 나온 라벨(`langs/ja`)은 CC BY-SA 4.0 이에요.
