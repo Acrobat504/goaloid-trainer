@@ -1,7 +1,7 @@
 {
  "run_id": "kej-01",
  "session": 1,
- "fail_count": 1,
+ "fail_count": 2,
  "history": [
   {
    "session": 1,
@@ -12,6 +12,16 @@
    "hours": 0.04,
    "time": "2026-12-26 22:30",
    "drive": "드라이브에 올림"
+  },
+  {
+   "session": 1,
+   "kernel": "a",
+   "result": "오류",
+   "acoustic_step": 0,
+   "variance_step": 0,
+   "hours": 0.38,
+   "time": "2026-12-27 05:45",
+   "drive": "드라이브에 올림"
   }
  ],
  "langs": "ko,en,ja",
@@ -20,11 +30,11 @@
  "status": "running",
  "kernel": "a",
  "source": null,
- "pushed_at": 1798291856.6750374,
- "pushed": "2026-12-26 22:30",
- "message": "세션 1 학습 중 (2026-12-26 22:30 시작)",
- "updated": "2026-12-27 01:57",
+ "pushed_at": 1798317954.6324031,
+ "pushed": "2026-12-27 05:45",
+ "message": "세션 1 오류 → 다시 시도 (2/2)",
+ "updated": "2026-12-27 05:45",
  "acoustic_step": 0,
  "variance_step": 0,
- "last_error": "HTTP Error 504: Gateway Time-out"
+ "last_error": "명령 실패 (코드 1): /usr/bin/python3 -m gdown https://drive.google.com/uc?id=1hPHwOkSe2Vnq6hXrhVtzNskJjVMQmvN_ -O /tmp/goa/_dl_PJS_corpus_ver1.1.zip.part"
 }
