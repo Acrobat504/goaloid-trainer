@@ -22,8 +22,8 @@
  "source": null,
  "pushed_at": 1798291856.6750374,
  "pushed": "2026-12-26 22:30",
- "message": "세션 1 오류 → 다시 시도 (1/2)",
- "updated": "2026-12-26 22:30",
+ "message": "세션 1 학습 중 (2026-12-26 22:30 시작)",
+ "updated": "2026-12-27 01:57",
  "acoustic_step": 0,
  "variance_step": 0,
  "last_error": "HTTP Error 504: Gateway Time-out"
