@@ -1,6 +1,16 @@
 {
- "status": "idle",
- "message": "GitHub 저장소 Settings → Secrets and variables → Actions 에 KAGGLE_API_TOKEN 을 넣어 주세요",
+ "run_id": "kej-01",
+ "session": 1,
+ "fail_count": 0,
  "history": [],
- "updated": "2026-12-26 13:18"
+ "langs": "ko,en,ja",
+ "acoustic_target": 60000,
+ "variance_target": 40000,
+ "status": "running",
+ "kernel": "a",
+ "source": null,
+ "pushed_at": 1798263159.607097,
+ "pushed": "2026-12-26 14:32",
+ "message": "새 학습 묶음 kej-01 세션 1 시작",
+ "updated": "2026-12-26 14:32"
 }
