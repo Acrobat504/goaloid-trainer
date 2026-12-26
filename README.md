@@ -4,6 +4,7 @@
 
 공개된 노래 데이터(원본 가수의 녹음)를 **Goa** 목소리(Applio RVC 모델)로 바꾼 뒤, 언어별 라벨로 잘라 하나의 DiffSinger 음원으로 학습해요.
 이 저장소에는 **코드와 라벨만** 있어요. 원본 노래 음성, Goa RVC 모델, 완성된 보이스뱅크는 들어 있지 않아요.
+[Releases](../../releases) 의 파일은 편집기 "결" 전용으로, 초대 코드로 잠겨 있어서 직접 내려받아 쓸 수 없어요.
 
 > **이용 조건 요약**: 보코더와 한국어·영어 학습 데이터(CSD)가 **CC BY-NC-SA 4.0** 이라서, 이 코드로 만든 보이스뱅크는 **비상업적 이용만** 가능하고 출처 표시와 같은 조건 공유가 필요해요. 일본어 데이터(PJS)는 **CC BY-SA 4.0** 이에요.
 
@@ -97,6 +98,25 @@ Kaggle 계정은 전화 인증이 돼 있어야 하고(GPU·인터넷), Goa RVC 
 | `max_sessions` | 세션 수 상한 (안전장치) |
 | `dataset` | Goa 모델 데이터셋 이름 (비우면 자동으로 찾음) |
 
+## 결(Gyeol) 앱에 배포하기
+
+완성된 음원을 편집기 "결" 이 자동으로 받아 가도록 Releases 에 올려요. 음원은 **초대 코드로 잠기기 때문에** 코드를 아는 사람만 쓸 수 있어요.
+
+1. 저장소 **Actions → 고아로이드 배포 → Run workflow** 를 눌러요. 음원 이름은 구글 드라이브 `고아로이드_KO_학습결과` 폴더 안의 zip 이름이에요.
+2. 처음이면 같은 드라이브 폴더에 `결 초대 코드.txt` 가 생겨요. 같이 쓸 사람에게 코드만 알려 주세요.
+3. 첫 배포를 한 뒤부터는 자동 학습이 끝날 때마다 새 음원이 알아서 배포돼요.
+
+| 파일 | 하는 일 |
+|---|---|
+| `.github/workflows/publish-voice.yml` | 손으로 누르거나 자동 학습이 끝났을 때 배포 실행 |
+| `auto/publish_voice.py` | 드라이브에서 음원과 코드를 받아 바꾸고, Release 를 만듦 |
+| `tools/gyeol_pack.py` | 음원을 결 형식으로 바꾸고 잠금 (AES-256-GCM, 열쇠는 코드에서 scrypt 로 만듦) |
+
+- 필요한 Secret 은 자동 학습과 같은 `GDRIVE_TOKEN` 하나예요.
+- 실행 기록은 공개라서 코드는 출력하지 않아요. 코드는 드라이브에만 있어요.
+- 코드를 바꾸려면 드라이브의 `결 초대 코드.txt` 를 고쳐요. 다음 배포부터 새 코드로 잠겨요.
+- 공개된 보코더(CC BY-NC-SA 4.0)와 출처 안내문은 잠그지 않아요.
+
 ## 언어 팩 추가하기
 
 `langs/<언어 코드>/` 에 아래 네 파일을 넣으면 돼요.
@@ -111,4 +131,4 @@ Kaggle 계정은 전화 인증이 돼 있어야 하고(GPU·인터넷), Goa RVC 
 `tools/` 에 CSD 라벨에서 `segments.csv` 를 만드는 도구(`build_segments.py`, `align.py`, `align_en.py`, `extract_f0.py`)와 PJS 라벨에서 일본어 언어 팩을 만드는 도구(`build_segments_ja.py`)가 있어요.
 
 ## 이 저장소의 코드 라이선스
-`trainer/`, `tools/`, `notebook/` 의 코드 라이선스는 아직 정하지 않았어요. CSD 에서 나온 라벨(`langs/ko`, `langs/en`)은 CC BY-NC-SA 4.0, PJS 에서 나온 라벨(`langs/ja`)은 CC BY-SA 4.0 이에요.
+`trainer/`, `tools/`, `auto/`, `notebook/` 의 코드 라이선스는 아직 정하지 않았어요. CSD 에서 나온 라벨(`langs/ko`, `langs/en`)은 CC BY-NC-SA 4.0, PJS 에서 나온 라벨(`langs/ja`)은 CC BY-SA 4.0 이에요.

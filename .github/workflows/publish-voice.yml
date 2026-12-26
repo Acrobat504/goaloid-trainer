@@ -1,0 +1,54 @@
+# 고아로이드 배포: 완성된 음원을 초대 코드로 잠가 Releases 에 올려요. "결" 앱이 여기서 새 버전을 받아 가요.
+# 첫 배포는 Actions 탭 → 고아로이드 배포 → Run workflow 로 시작하고, 그다음부터는 자동 학습이 끝날 때마다 알아서 배포해요.
+name: 고아로이드 배포
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "드라이브 고아로이드_KO_학습결과 폴더 안의 음원 파일"
+        required: true
+        default: "Goaloid_KO_EN.zip"
+  workflow_run:
+    workflows: ["자동 학습"]
+    types: [completed]
+
+permissions:
+  contents: write                    # Release 만들기용
+
+concurrency:
+  group: publish-voice
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main                  # 자동 학습이 방금 저장한 state.json 까지 받기
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 자동 배포할 것이 있는지 확인
+        id: check
+        run: python auto/publish_voice.py --check >> "$GITHUB_OUTPUT"
+
+      - name: 도구 설치
+        if: github.event_name == 'workflow_dispatch' || steps.check.outputs.go == 'yes'
+        run: |
+          pip install -q numpy onnx onnxruntime pyyaml cryptography
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+
+      - name: 잠가서 올리기
+        if: github.event_name == 'workflow_dispatch' || steps.check.outputs.go == 'yes'
+        env:
+          GDRIVE_TOKEN: ${{ secrets.GDRIVE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ inputs.source }}
+        run: |
+          if [ -n "$SOURCE" ]; then python auto/publish_voice.py --source "$SOURCE"; else python auto/publish_voice.py --auto; fi
