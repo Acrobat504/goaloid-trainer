@@ -300,7 +300,14 @@ def download_gdrive(fid, dst):
     except Exception as e:
         log(f"구글 드라이브 직접 받기 실패({e}) → gdown 으로 다시 시도")
     run([sys.executable, "-m", "pip", "install", "-q", "gdown"])
-    run([sys.executable, "-m", "gdown", f"https://drive.google.com/uc?id={fid}", "-O", dst])
+    r = subprocess.run([sys.executable, "-m", "gdown", f"https://drive.google.com/uc?id={fid}", "-O", dst],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    print(r.stdout[-3000:], flush=True)
+    if r.returncode and ("too many users" in r.stdout.lower() or "quota" in r.stdout.lower()):
+        # 공개 파일의 하루 받기 한도 초과: 몇 시간 뒤에 풀리므로 관리자가 '기다림'으로 처리 (GDRIVE_QUOTA 표시)
+        raise RuntimeError(f"GDRIVE_QUOTA: 구글 드라이브 파일({fid})의 받기 한도 초과 (Too many users) — 몇 시간 뒤 다시 시도")
+    if r.returncode:
+        raise RuntimeError(f"명령 실패 (코드 {r.returncode}): gdown {fid}: {r.stdout.strip()[-300:]}")
     if not zipfile.is_zipfile(dst):
         raise RuntimeError(f"구글 드라이브 파일({fid})을 zip 으로 받지 못했어요.")
 
@@ -464,6 +471,9 @@ def setup_applio():
 def convert_all(langs, n_gpu):
     """모든 언어의 원본을 Goa 목소리로 변환. (언어, 곡) 작업을 GPU 장수만큼 나눠 동시에"""
     jobs = []
+    for L in langs:                  # 받기 한도가 있는 구글 드라이브 원본을 먼저 받아 봄 (안 되면 오래 기다리기 전에 바로 멈춤)
+        if L.get("source", {}).get("type") == "gdrive" and needs_source(L):
+            get_source(L)
     for L in langs:
         if not needs_source(L):
             continue

@@ -20,6 +20,8 @@ SHA = os.environ.get("GITHUB_SHA", "main")
 KERNELS = {"a": "goaloid-auto-a", "b": "goaloid-auto-b"}         # 번갈아 쓰는 Kaggle 노트북 이름
 DRIVE_FOLDER = "고아로이드_KO_학습결과/자동학습"
 MAX_FAILS = 2                                                     # 같은 세션 오류를 이 횟수까지 다시 시도
+QUOTA_WAIT_HOURS = 3                                              # 원본 파일 받기 한도 초과면 이만큼 쉬었다가 다시
+MAX_QUOTA_WAITS = 8                                               # 한도 초과 기다림은 이 횟수까지 (약 하루)
 
 
 def now():
@@ -145,6 +147,20 @@ def fetch_outputs(user, k, dst):
         kg("kernels", "output", f"{user}/{KERNELS[k]}", "-p", dst, check=False, timeout=3600)
         shutil.rmtree(os.path.join(dst, "carry"), ignore_errors=True)
     return load(os.path.join(dst, "자동학습_상태.json"), None)
+
+
+def is_source_quota(err, dst):
+    """원본(공개 구글 드라이브 파일)의 받기 한도 초과로 끝난 세션인지"""
+    if "GDRIVE_QUOTA" in (err or ""):
+        return True
+    if "gdown" not in (err or ""):
+        return False
+    for f in os.listdir(dst):                    # 예전 학습기: 표시가 없으니 노트북 기록에서 찾음
+        if f.endswith((".log", ".txt")):
+            t = open(os.path.join(dst, f), encoding="utf-8", errors="replace").read().lower()
+            if "too many users have viewed or downloaded" in t:
+                return True
+    return False
 
 
 def log_tail(dst, n=25):
@@ -273,9 +289,18 @@ def tick():
         if res:
             st["acoustic_step"], st["variance_step"] = res.get("acoustic_step"), res.get("variance_step")
         if not ok:
-            st["fail_count"] = st.get("fail_count", 0) + 1
             st["last_error"] = ((res or {}).get("error") or log_tail(dst) or s)[-1500:]
+            quota = is_source_quota(st["last_error"], dst)
             shutil.rmtree(dst, ignore_errors=True)
+            if quota and not new_run and st.get("quota_waits", 0) < MAX_QUOTA_WAITS:
+                # 원본 파일(구글 드라이브)의 받기 한도 초과는 우리 쪽 오류가 아님: 세지 않고 몇 시간 뒤 다시
+                st["quota_waits"] = st.get("quota_waits", 0) + 1
+                st["retry_after"] = time.time() + QUOTA_WAIT_HOURS * 3600
+                st.update(status="waiting", message=(
+                    f"세션 {st['session']}: 원본 구글 드라이브 파일 받기 한도 초과 → {QUOTA_WAIT_HOURS}시간 뒤 다시 "
+                    f"({st['quota_waits']}/{MAX_QUOTA_WAITS})"))
+                return save_state(st)
+            st["fail_count"] = st.get("fail_count", 0) + 1
             if st["fail_count"] > MAX_FAILS or new_run:
                 st.update(status="failed", message=f"세션 {st['session']} 이 {st['fail_count']}번 오류로 멈춤 — last_error 확인")
                 if not new_run:
@@ -290,6 +315,7 @@ def tick():
         else:
             shutil.rmtree(dst, ignore_errors=True)
             st["fail_count"] = 0
+            st["quota_waits"] = 0
             st["last_good"] = st["kernel"]
             if new_run:
                 pass                                      # 아래에서 새 묶음 시작
@@ -315,6 +341,8 @@ def tick():
 
     # 2) 쉬는 중/기다리는 중이던 세션 다시 시작
     if not new_run and st.get("status") in ("waiting", "paused") and plan.get("enabled"):
+        if time.time() < st.get("retry_after", 0):
+            return print("기다리는 중:", st.get("message", ""))
         k = st.get("kernel") or "a"
         try:
             push(user, dataset, plan, st, k, st.get("source"))
