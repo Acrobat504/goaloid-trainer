@@ -198,7 +198,11 @@ def drive_upload(files, sub):
     open(conf, "w").write("[gdrive]\ntype = drive\nscope = drive.file\ntoken = " + json.dumps(tok) + "\n")
     if not rc:
         z = os.path.join(d, "rclone.zip")
-        urllib.request.urlretrieve("https://downloads.rclone.org/rclone-current-linux-amd64.zip", z)
+        # 기본 Python User-Agent 는 downloads.rclone.org 가 403 으로 막아서 curl 처럼 보이게 받음
+        req = urllib.request.Request("https://downloads.rclone.org/rclone-current-linux-amd64.zip",
+                                     headers={"User-Agent": "curl/8.5.0"})
+        with urllib.request.urlopen(req, timeout=300) as resp, open(z, "wb") as out:
+            shutil.copyfileobj(resp, out)
         with zipfile.ZipFile(z) as zf:
             m = [n for n in zf.namelist() if n.endswith("/rclone")][0]
             rc = os.path.join(d, "rclone")
@@ -261,7 +265,10 @@ def tick():
                 renamed.append(nf)
             else:
                 renamed.append(f)
-        entry["drive"] = drive_upload(renamed, st["run_id"]) if renamed else "받은 파일 없음"
+        try:                                             # 드라이브 문제로 학습이 멈추지 않게
+            entry["drive"] = drive_upload(renamed, st["run_id"]) if renamed else "받은 파일 없음"
+        except Exception as e:
+            entry["drive"] = f"드라이브 업로드 오류 — 결과는 Kaggle 노트북 Output 에 있어요: {str(e)[-200:]}"
         st.setdefault("history", []).append(entry)
         if res:
             st["acoustic_step"], st["variance_step"] = res.get("acoustic_step"), res.get("variance_step")

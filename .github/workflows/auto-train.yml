@@ -31,6 +31,13 @@ jobs:
       - name: Kaggle 명령 설치
         run: pip install -q --upgrade kaggle
 
+      - name: rclone 설치 (드라이브 업로드용)
+        run: |
+          command -v rclone && exit 0
+          curl -fsSL https://rclone.org/install.sh | sudo bash \
+            || sudo apt-get install -y -q rclone \
+            || echo "rclone 설치 실패 — orchestrate.py 가 직접 받아 봐요"
+
       - name: 한 번 확인하고 필요하면 다음 세션 시작
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
