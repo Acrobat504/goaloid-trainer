@@ -72,10 +72,26 @@ def run(args, cwd=None, logfile=None, env=None):
         raise RuntimeError(f"명령 실패 (코드 {r.returncode}): {' '.join(map(str, args))}")
 
 
-def download(url, dst):
-    req = urllib.request.Request(url, headers={"User-Agent": "goa-train"})
-    with urllib.request.urlopen(req, timeout=600) as r, open(dst, "wb") as f:
-        shutil.copyfileobj(r, f, 8 * 1024 * 1024)
+def download(url, dst, tries=6):
+    """받기. 서버 쪽 일시 오류(5xx, 429)나 연결 끊김은 1·2·3·4·5분 쉬었다가 다시 (Zenodo 504 등)
+    404 같은 4xx 는 바로 실패 (fetch_zip 이 다른 이름을 시도할 수 있게)"""
+    import urllib.error
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "goa-train"})
+            with urllib.request.urlopen(req, timeout=600) as r, open(dst, "wb") as f:
+                shutil.copyfileobj(r, f, 8 * 1024 * 1024)
+            return
+        except urllib.error.HTTPError as e:
+            if (e.code < 500 and e.code != 429) or i == tries - 1:
+                raise
+            err = e
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            if i == tries - 1:
+                raise
+            err = e
+        log(f"받기 재시도 {i + 1}/{tries - 1} ({err}) — {60 * (i + 1)}초 뒤: {url}")
+        time.sleep(60 * (i + 1))
 
 
 def release_assets(repo, tag):
