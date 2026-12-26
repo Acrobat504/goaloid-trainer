@@ -1,16 +1,30 @@
 {
  "run_id": "kej-01",
  "session": 1,
- "fail_count": 0,
- "history": [],
+ "fail_count": 1,
+ "history": [
+  {
+   "session": 1,
+   "kernel": "a",
+   "result": "오류",
+   "acoustic_step": 0,
+   "variance_step": 0,
+   "hours": 0.04,
+   "time": "2026-12-26 22:30",
+   "drive": "드라이브에 올림"
+  }
+ ],
  "langs": "ko,en,ja",
  "acoustic_target": 60000,
  "variance_target": 40000,
  "status": "running",
  "kernel": "a",
  "source": null,
- "pushed_at": 1798263159.607097,
- "pushed": "2026-12-26 14:32",
- "message": "관리자 오류: HTTP Error 403: Forbidden",
- "updated": "2026-12-26 20:14"
+ "pushed_at": 1798291856.6750374,
+ "pushed": "2026-12-26 22:30",
+ "message": "세션 1 오류 → 다시 시도 (1/2)",
+ "updated": "2026-12-26 22:30",
+ "acoustic_step": 0,
+ "variance_step": 0,
+ "last_error": "HTTP Error 504: Gateway Time-out"
 }
