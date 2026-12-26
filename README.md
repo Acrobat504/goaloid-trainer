@@ -62,6 +62,41 @@
 3. 음향 모델(30,000스텝)과 변이 모델(20,000스텝)을 GPU 한 장씩 맡아 동시에 학습해요. 시작 10.5시간이 되면 멈추고 마무리해서 Kaggle 12시간 제한에 걸리지 않아요.
 4. ONNX 로 내보내 OpenUtau 보이스뱅크로 묶고(`Goaloid_KO_EN.zip` 등), 구글 드라이브와 Kaggle Output 에 저장해요.
 
+## 자동 학습 (컴퓨터 없이)
+
+GitHub Actions 가 30분마다 Kaggle 을 확인하면서, Kaggle 무료 GPU 세션(최대 약 11시간)을 **여러 번 이어서** 돌려요. 컴퓨터를 켜 둘 필요가 없어요.
+
+1. `auto/plan.json` 에 학습할 내용을 적어요 (언어, 목표 스텝, 변환 설정). `enabled` 를 `true` 로 바꾸면 시작해요.
+2. GitHub Actions(`.github/workflows/auto-train.yml`)가 `auto/orchestrate.py` 를 실행해서
+   - Kaggle 노트북 `goaloid-auto-a` 에 세션 1을 올려 실행하고,
+   - 끝나면 결과(보이스뱅크 zip, 기록)를 구글 드라이브 `고아로이드_KO_학습결과/자동학습/<run_id>/` 에 올리고,
+   - 목표 스텝이 남았으면 `goaloid-auto-b` 에 세션 2를 올려요. 세션 2는 세션 1의 Output(체크포인트·변환된 음성·음표 높이)을 Input 으로 붙여 **그 자리부터 이어서** 학습해요.
+   - 오류가 나면 같은 세션을 2번까지 다시 시도하고, GPU 쿼터가 모자라면 30분마다 다시 시도해요.
+3. 진행 상황은 `auto/state.json` 에 적혀요 (공개 저장소라 비밀값·Kaggle 사용자 이름은 넣지 않아요).
+4. `run_id` 를 바꾸면 새 학습 묶음을 처음부터 시작해요. 언어 팩이나 설정 틀이 바뀌면 이어 받지 않고 처음부터 해요.
+
+### 처음 한 번 설정
+
+| GitHub Secret 이름 | 넣는 값 | 필수 |
+|---|---|---|
+| `KAGGLE_API_TOKEN` | Kaggle → Settings → API Tokens → Generate New Token 으로 만든 토큰 (`KGAT_` 로 시작) | 필수 |
+| `GDRIVE_TOKEN` | `rclone authorize "drive" "eyJzY29wZSI6ImRyaXZlLmZpbGUifQ"` 출력 전체 (드라이브키.txt 내용) | 선택 — 없으면 결과가 Kaggle 노트북 Output 에만 남아요 |
+
+넣는 곳: 저장소 **Settings → Secrets and variables → Actions → New repository secret**.
+Kaggle 계정은 전화 인증이 돼 있어야 하고(GPU·인터넷), Goa RVC 모델(.pth, .index)과 icon.png·portrait.png 가 든 **비공개** 데이터셋이 있어야 해요(이름에 goa 가 들어가면 자동으로 찾고, 아니면 `plan.json` 의 `dataset` 에 적기).
+
+### plan.json
+
+| 항목 | 뜻 |
+|---|---|
+| `enabled` | `true` 면 학습을 시작·계속, `false` 면 지금 세션까지만 하고 쉼 |
+| `run_id` | 학습 묶음 이름. 바꾸면 처음부터 새로 |
+| `langs` | 학습할 언어 팩 (예: `ko,en,ja`) |
+| `acoustic_steps`, `variance_steps` | 목표 스텝 (여러 세션에 걸쳐 채움) |
+| `rvc_index_rate`, `rvc_protect` | Goa 변환 설정 (index_rate 가 낮을수록 발음이 또렷, protect 가 낮을수록 자음을 더 살림) |
+| `max_sessions` | 세션 수 상한 (안전장치) |
+| `dataset` | Goa 모델 데이터셋 이름 (비우면 자동으로 찾음) |
+
 ## 언어 팩 추가하기
 
 `langs/<언어 코드>/` 에 아래 네 파일을 넣으면 돼요.

@@ -30,12 +30,16 @@ INPUT = os.environ.get("GOA_INPUT", "/kaggle/input")      # Kaggle 에 올린 �
 WORK = os.environ.get("GOA_WORK", "/tmp/goa")             # 작업 폴더 (결과에 포함 안 됨)
 OUT = os.environ.get("GOA_OUT", "/kaggle/working")        # Kaggle Output 으로 남는 폴더
 PY = os.environ.get("GOA_PY", "")                         # 비워 두면 새 파이썬 환경을 만듦
+CARRY_IN = os.environ.get("GOA_CARRY_IN", "")             # 자동 학습: 지난 세션이 남긴 이어서 학습용 폴더
+CARRY_OUT = os.environ.get("GOA_CARRY_OUT", "")           # 자동 학습: 다음 세션에 넘길 폴더 (비우면 안 남김)
+RUN_ID = os.environ.get("GOA_RUN_ID", "")                 # 자동 학습: 같은 학습 묶음(여러 세션)의 이름
 DS = os.path.join(WORK, "DiffSinger")
 CK = os.path.join(DS, "checkpoints")
 T0 = time.time()
 os.makedirs(WORK, exist_ok=True)
 os.makedirs(OUT, exist_ok=True)
 LOG = os.path.join(OUT, "학습_기록.txt")
+AUTO_STATE = os.path.join(OUT, "자동학습_상태.json")       # 자동 학습 관리자(GitHub Actions)가 읽는 결과 요약
 PROGRESS = os.path.join(WORK, "진행상황.txt")
 _log_lock = threading.Lock()
 
@@ -309,6 +313,16 @@ def fill_notes(L):
     need = [r for r in L["segments"] if "?" in r["note_seq"].split()]
     if not need:
         return
+    cache = notes_cache(L)
+    if os.path.exists(cache):                       # 지난 세션에서 잰 값이 있으면 그대로 씀 (원본을 다시 받지 않아도 됨)
+        saved = json.load(open(cache, encoding="utf-8"))
+        for r in need:
+            if r["name"] in saved:
+                r["note_seq"] = saved[r["name"]]
+        need = [r for r in L["segments"] if "?" in r["note_seq"].split()]
+        if not need:
+            log(f"{L['name']} 음표 높이: 지난 세션 값 사용")
+            return
     try:
         import parselmouth
     except ImportError:
@@ -353,7 +367,21 @@ def fill_notes(L):
                 q = int(round(m))
                 notes[k] = f"{names[q % 12]}{q // 12 - 1}"
         r["note_seq"] = " ".join(notes)
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    json.dump({r["name"]: r["note_seq"] for r in L["segments"]}, open(cache, "w", encoding="utf-8"), ensure_ascii=False)
     log(f"{L['name']} 음표 높이 {len(need)}구간을 원본 음높이로 채움")
+
+
+def notes_cache(L):
+    return os.path.join(WORK, "notes", L["code"] + ".json")
+
+
+def needs_source(L):
+    """원본 노래가 꼭 있어야 하는지: 아직 변환 안 된 곡이 있거나, 음표 높이를 재야 할 때"""
+    dst = os.path.join(WORK, "conv", L["code"])
+    if any(not os.path.exists(os.path.join(dst, s + ".wav")) for s in L["songs"]):
+        return True
+    return any("?" in r["note_seq"].split() for r in L["segments"]) and not os.path.exists(notes_cache(L))
 
 
 def get_source(L):
@@ -421,6 +449,8 @@ def convert_all(langs, n_gpu):
     """모든 언어의 원본을 Goa 목소리로 변환. (언어, 곡) 작업을 GPU 장수만큼 나눠 동시에"""
     jobs = []
     for L in langs:
+        if not needs_source(L):
+            continue
         src = get_source(L)
         dst = os.path.join(WORK, "conv", L["code"])
         os.makedirs(dst, exist_ok=True)
@@ -492,6 +522,101 @@ def build_lang_data(L):
         w.writeheader()
         w.writerows(rows)
     log(f"{L['name']} 데이터 {len(rows)}구간")
+
+
+# ───────────── 이어서 학습 (자동 학습의 세션 사이) ─────────────
+def settings_sig(langs):
+    """체크포인트·변환 음성을 이어 써도 되는지 가리는 지문: 언어 팩·설정 틀·변환 설정이 같아야 함"""
+    import hashlib
+    h = hashlib.sha1()
+    for L in langs:
+        d = os.path.join(REPO, "langs", L["code"])
+        for f in sorted(os.listdir(d)):
+            h.update(f.encode())
+            h.update(open(os.path.join(d, f), "rb").read())
+    for f in ("acoustic.yaml", "variance.yaml"):
+        h.update(open(os.path.join(REPO, "configs", f), "rb").read())
+    h.update(json.dumps([os.environ.get("GOA_INDEX_RATE", "0.5"), os.environ.get("GOA_PROTECT", "0.33"),
+                         DS_COMMIT]).encode())
+    return h.hexdigest()[:16]
+
+
+def load_carry(langs):
+    """지난 세션이 남긴 변환 음성·음표 높이·체크포인트를 받아서 그 자리부터 계속"""
+    if not CARRY_IN or not os.path.exists(os.path.join(CARRY_IN, "meta.json")):
+        return
+    meta = json.load(open(os.path.join(CARRY_IN, "meta.json"), encoding="utf-8"))
+    if meta.get("sig") != settings_sig(langs):
+        log("지난 세션과 언어 팩·설정이 달라서 이어 받지 않고 처음부터 학습해요")
+        return
+    n = 0
+    for L in langs:
+        src = os.path.join(CARRY_IN, "conv", L["code"])
+        dst = os.path.join(WORK, "conv", L["code"])
+        os.makedirs(dst, exist_ok=True)
+        for f in glob.glob(os.path.join(src, "*.wav")):
+            if not os.path.exists(os.path.join(dst, os.path.basename(f))):
+                shutil.copy(f, dst)
+                n += 1
+        nc = os.path.join(CARRY_IN, "notes", L["code"] + ".json")
+        if os.path.exists(nc):
+            os.makedirs(os.path.dirname(notes_cache(L)), exist_ok=True)
+            shutil.copy(nc, notes_cache(L))
+    for name in ("Goa_ko_acoustic", "Goa_ko_variance"):
+        cks = glob.glob(os.path.join(CARRY_IN, "ckpt", name, "model_ckpt_steps_*.ckpt"))
+        if cks:
+            os.makedirs(os.path.join(CK, name), exist_ok=True)
+            for c in cks:
+                shutil.copy(c, os.path.join(CK, name))
+    log(f"지난 세션(세션 {meta.get('session', '?')})에서 이어 받음: 변환된 곡 {n}개, "
+        f"음향 {last_step('Goa_ko_acoustic')}스텝, 변이 {last_step('Goa_ko_variance')}스텝")
+
+
+def save_carry(langs):
+    """다음 세션이 이어서 학습할 수 있게 마지막 체크포인트·변환 음성·음표 높이를 Output 에 남김"""
+    if not CARRY_OUT:
+        return
+    try:
+        shutil.rmtree(CARRY_OUT, ignore_errors=True)
+        os.makedirs(CARRY_OUT)
+        for L in langs:
+            src = os.path.join(WORK, "conv", L["code"])
+            if os.path.isdir(src):
+                shutil.copytree(src, os.path.join(CARRY_OUT, "conv", L["code"]),
+                                ignore=shutil.ignore_patterns("_*", "*.tmp.wav"))
+            if os.path.exists(notes_cache(L)):
+                os.makedirs(os.path.join(CARRY_OUT, "notes"), exist_ok=True)
+                shutil.copy(notes_cache(L), os.path.join(CARRY_OUT, "notes"))
+        for name in ("Goa_ko_acoustic", "Goa_ko_variance"):
+            cks = sorted(glob.glob(os.path.join(CK, name, "model_ckpt_steps_*.ckpt")),
+                         key=lambda c: int(re.findall(r"steps_(\d+)", c)[0]))
+            if cks:
+                os.makedirs(os.path.join(CARRY_OUT, "ckpt", name), exist_ok=True)
+                shutil.copy(cks[-1], os.path.join(CARRY_OUT, "ckpt", name))
+        json.dump({"sig": settings_sig(langs), "run_id": RUN_ID, "session": int(os.environ.get("GOA_SESSION", "0") or 0),
+                   "acoustic_step": last_step("Goa_ko_acoustic"), "variance_step": last_step("Goa_ko_variance"),
+                   "time": now()}, open(os.path.join(CARRY_OUT, "meta.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(CARRY_OUT) for f in fs)
+        log(f"다음 세션용 이어서 학습 자료 저장 ({size / 1e9:.1f}GB)")
+    except Exception as e:
+        log(f"이어서 학습 자료 저장 실패: {e}")
+
+
+def write_auto_state(ok, err=None):
+    """자동 학습 관리자가 읽는 결과 요약 (비밀값 없음)"""
+    try:
+        a, v = last_step("Goa_ko_acoustic"), last_step("Goa_ko_variance")
+        vb = os.path.join(OUT, VB_NAME + ".zip")
+        json.dump({"ok": ok, "error": (str(err)[-1500:] if err else None), "run_id": RUN_ID,
+                   "session": int(os.environ.get("GOA_SESSION", "0") or 0),
+                   "acoustic_step": a, "variance_step": v,
+                   "acoustic_target": ACOUSTIC_STEPS, "variance_target": VARIANCE_STEPS,
+                   "done": bool(ok and a >= ACOUSTIC_STEPS and v >= VARIANCE_STEPS),
+                   "voicebank": os.path.basename(vb) if os.path.exists(vb) else None,
+                   "hours": round(hours(), 2), "finished": now()},
+                  open(AUTO_STATE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    except Exception as e:
+        print("상태 파일 저장 실패:", e, flush=True)
 
 
 def write_configs(langs):
@@ -619,6 +744,7 @@ def main():
     # 3) 데이터·사전·설정 복사 + 설정값
     STATE["단계"] = "3/6 설정"
     STATE["단계"] = "3/6 원본 받기·Goa 목소리로 변환"
+    load_carry(langs)
     convert_all(langs, len(gpus))
     for L in langs:
         build_lang_data(L)
@@ -778,6 +904,7 @@ _onnxsim.simplify = _simplify_no_meta
         th.join()
     if errors:
         raise RuntimeError("학습 오류: " + ", ".join(f"{k}: {v}" for k, v in errors.items()))
+    save_carry(langs)                      # 내보내기가 실패해도 다음 세션은 이어서 학습할 수 있게 먼저 저장
     a_step, v_step = last_step("Goa_ko_acoustic"), last_step("Goa_ko_variance")
     if not a_step or not v_step:
         raise RuntimeError("저장된 체크포인트가 없어서 보이스뱅크를 만들 수 없어요.")
@@ -864,9 +991,11 @@ _onnxsim.simplify = _simplify_no_meta
 if __name__ == "__main__":      # 시험할 때는 함수만 불러다 쓸 수 있게 (Kaggle 노트북은 __main__ 으로 실행)
   try:
     main()
+    write_auto_state(True)
   except Exception as e:
       STATE["단계"] = "오류로 멈춤"
       log(f"[오류] {e}")
+      write_auto_state(False, e)
       raise
   finally:
       try:
