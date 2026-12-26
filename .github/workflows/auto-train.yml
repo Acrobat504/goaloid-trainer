@@ -39,9 +39,9 @@ jobs:
 
       - name: 진행 상황 저장
         run: |
-          if git diff --quiet -- auto/state.json; then echo "변화 없음"; exit 0; fi
+          git add -A auto/state.json 2>/dev/null || true
+          if git diff --cached --quiet; then echo "변화 없음"; exit 0; fi
           git config user.name "goaloid-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add auto/state.json
           git commit -m "자동 학습 상태: $(python -c "import json;s=json.load(open('auto/state.json'));print(s.get('status',''),'-',s.get('message','')[:60])")"
           for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
