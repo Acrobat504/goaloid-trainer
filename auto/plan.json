@@ -1,12 +1,12 @@
 {
   "_설명": "자동 학습 계획. enabled 를 true 로 두면 GitHub Actions 가 30분마다 확인하며 Kaggle 세션을 이어서 돌려요. run_id 를 바꾸면 새 학습 묶음을 처음부터 시작해요.",
-  "enabled": false,
+  "enabled": true,
   "run_id": "kej-01",
   "langs": "ko,en,ja",
   "acoustic_steps": 60000,
   "variance_steps": 40000,
-  "rvc_index_rate": 0.5,
-  "rvc_protect": 0.33,
+  "rvc_index_rate": 0.25,
+  "rvc_protect": 0.2,
   "max_sessions": 4,
   "dataset": ""
 }
