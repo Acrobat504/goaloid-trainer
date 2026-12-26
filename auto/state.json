@@ -32,8 +32,8 @@
  "source": null,
  "pushed_at": 1798317954.6324031,
  "pushed": "2026-12-27 05:45",
- "message": "세션 1 오류 → 다시 시도 (2/2)",
- "updated": "2026-12-27 05:45",
+ "message": "세션 1 학습 중 (2026-12-27 05:45 시작)",
+ "updated": "2026-12-27 06:22",
  "acoustic_step": 0,
  "variance_step": 0,
  "last_error": "명령 실패 (코드 1): /usr/bin/python3 -m gdown https://drive.google.com/uc?id=1hPHwOkSe2Vnq6hXrhVtzNskJjVMQmvN_ -O /tmp/goa/_dl_PJS_corpus_ver1.1.zip.part"
