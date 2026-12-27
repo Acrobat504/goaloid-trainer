@@ -1,0 +1,33 @@
+# 드라이브 정리: 고아로이드_KO_학습결과/ 안의 필요 없는 학습 파일을 드라이브 휴지통으로 옮겨요 (되살릴 수 있음).
+# Actions 탭 → 드라이브 정리 → Run workflow 에서 지울 파일 경로를 한 줄에 하나씩 적어요.
+name: 드라이브 정리
+
+on:
+  workflow_dispatch:
+    inputs:
+      paths:
+        description: "고아로이드_KO_학습결과/ 안의 파일 경로 (여러 개면 쉼표로 구분)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: rclone 설치
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+
+      - name: 휴지통으로 옮기기
+        env:
+          GDRIVE_TOKEN: ${{ secrets.GDRIVE_TOKEN }}
+          PATHS: ${{ inputs.paths }}
+        run: python auto/drive_cleanup.py "$(printf '%s' "$PATHS" | tr ',' '\n')"
