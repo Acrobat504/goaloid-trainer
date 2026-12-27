@@ -1,7 +1,7 @@
 {
  "run_id": "kej-01",
- "session": 1,
- "fail_count": 2,
+ "session": 2,
+ "fail_count": 0,
  "history": [
   {
    "session": 1,
@@ -32,21 +32,32 @@
    "hours": 0.26,
    "time": "2026-12-27 09:20",
    "drive": "드라이브에 올림"
+  },
+  {
+   "session": 1,
+   "kernel": "a",
+   "result": "완료",
+   "acoustic_step": 42000,
+   "variance_step": 40000,
+   "hours": 10.11,
+   "time": "2026-12-28 01:43",
+   "drive": "드라이브에 올림"
   }
  ],
  "langs": "ko,en,ja",
  "acoustic_target": 60000,
  "variance_target": 40000,
  "status": "running",
- "kernel": "a",
- "source": null,
- "pushed_at": 1798341722.9190662,
- "pushed": "2026-12-27 12:22",
- "message": "세션 1 학습 중 (2026-12-27 12:22 시작)",
- "updated": "2026-12-27 15:20",
- "acoustic_step": 0,
- "variance_step": 0,
+ "kernel": "b",
+ "source": "a",
+ "pushed_at": 1798390018.9065187,
+ "pushed": "2026-12-28 01:46",
+ "message": "세션 1 완료 → 세션 2 시작",
+ "updated": "2026-12-28 01:46",
+ "acoustic_step": 42000,
+ "variance_step": 40000,
  "last_error": "명령 실패 (코드 1): /usr/bin/python3 -m gdown https://drive.google.com/uc?id=1hPHwOkSe2Vnq6hXrhVtzNskJjVMQmvN_ -O /tmp/goa/_dl_PJS_corpus_ver1.1.zip.part",
- "quota_waits": 1,
- "retry_after": 1798341659.2955718
+ "quota_waits": 0,
+ "retry_after": 1798341659.2955718,
+ "last_good": "a"
 }
