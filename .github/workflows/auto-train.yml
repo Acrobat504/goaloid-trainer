@@ -20,7 +20,7 @@ concurrency:
 jobs:
   tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 345            # 아래 GOA_WATCH_MINUTES(270분) + 결과 받기·드라이브 올리기 여유 (최대 360)
     steps:
       - uses: actions/checkout@v4
 
@@ -42,6 +42,10 @@ jobs:
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           GDRIVE_TOKEN: ${{ secrets.GDRIVE_TOKEN }}
+          # 예약 실행이 몇 시간씩 늦어서 세션이 끝난 뒤 놀지 않게: 학습 중이면 이 실행 안에서
+          # 5분마다 다시 확인하다가, 세션이 끝나면 바로 다음 세션을 시작하고 저장 (최대 270분)
+          GOA_WATCH_MINUTES: "270"
+          GOA_WATCH_INTERVAL: "300"
         run: python auto/orchestrate.py
 
       - name: 진행 상황 저장

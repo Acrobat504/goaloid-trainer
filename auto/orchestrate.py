@@ -365,12 +365,53 @@ def tick():
     save_state(st)
 
 
-if __name__ == "__main__":
+def safe_tick():
     try:
         tick()
+        return True
     except Exception as e:
         st = load(STATE, {})
         st["message"] = f"관리자 오류: {str(e)[-800:]}"
         save_state(st)
         print(st["message"], flush=True)
-        sys.exit(0)            # 상태 파일은 저장되게 실패로 끝내지 않음
+        return False
+
+
+def snapshot():
+    """다음 단계로 넘어갔는지 볼 때 쓰는 상태 요약 (message·updated 는 빼고)"""
+    st = load(STATE, {})
+    return (st.get("status"), st.get("session"), st.get("kernel"), st.get("fail_count"),
+            st.get("quota_waits"), len(st.get("history", [])), st.get("run_id"))
+
+
+def watch():
+    """GitHub 예약 실행은 30분마다가 아니라 몇 시간씩 늦을 때가 많아서, 세션이 끝난 뒤 한참 놀게 돼요.
+    그래서 한 번 확인한 뒤에도 학습 중이면 이 실행 안에서 GOA_WATCH_MINUTES 동안 몇 분마다 다시 확인해요.
+    상태가 바뀌면(세션 끝 → 다음 세션 시작 등) 바로 멈춰서 워크플로가 state.json 을 저장하게 해요.
+    (공개 저장소라 GitHub Actions 시간은 무료. 그동안 온 예약 실행은 줄 서서 기다렸다가 이어서 돌아요.)"""
+    budget = float(os.environ.get("GOA_WATCH_MINUTES", "0") or 0) * 60
+    interval = max(float(os.environ.get("GOA_WATCH_INTERVAL", "300") or 300), 5)
+    t0 = time.time()
+    ok = safe_tick()
+    while budget > 0 and ok:
+        st = load(STATE, {})
+        if st.get("status") == "running":
+            wait = interval
+        elif st.get("status") == "waiting" and st.get("retry_after", 0) > time.time():
+            wait = st["retry_after"] - time.time() + 30          # 정해진 기다림이 이 실행 안에 끝나면 그때 다시
+        else:
+            break
+        if time.time() - t0 + wait > budget:
+            print(f"확인 시간({budget / 60:.0f}분)이 다 돼서 다음 예약 실행에 넘겨요", flush=True)
+            break
+        before = snapshot()
+        print(f"{now()} — {st.get('message', st.get('status'))} · {wait / 60:.0f}분 뒤 다시 확인", flush=True)
+        time.sleep(wait)
+        ok = safe_tick()
+        if snapshot() != before:
+            break
+
+
+if __name__ == "__main__":
+    watch()
+    sys.exit(0)                # 상태 파일은 저장되게 실패로 끝내지 않음
