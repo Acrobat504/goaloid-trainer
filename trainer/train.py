@@ -666,6 +666,22 @@ def write_configs(langs):
 NAMES = {"acoustic": "Goa_ko_acoustic", "variance": "Goa_ko_variance"}   # 체크포인트 폴더 이름 (예전과 같게)
 
 
+def ensure_ckpt_config(name, logfile=None):
+    """내보내기는 checkpoints/<이름>/config.yaml 을 읽어요. 이어 받은 체크포인트가 이미 목표 스텝이라
+    이번 세션에 학습을 건너뛴 모델은 DiffSinger 가 이 파일을 만들지 않아서 KeyError('use_spk_id') 로 실패함
+    → 학습 때(train.py --reset)와 같은 내용으로 만들어 둠"""
+    cfg = os.path.join(CK, name, "config.yaml")
+    if os.path.exists(cfg):
+        return
+    os.makedirs(os.path.dirname(cfg), exist_ok=True)
+    run([PY, "-c", "import sys; sys.path.insert(0, '.'); from utils.hparams import set_hparams; "
+                   f"set_hparams(config='configs/{name}.yaml', exp_name='{name}', print_hparams=False)"],
+        cwd=DS, logfile=logfile, env={"CUDA_VISIBLE_DEVICES": ""})
+    if not os.path.exists(cfg):
+        raise RuntimeError(f"{name}: 내보내기용 config.yaml 을 만들지 못했어요")
+    log(f"{name}: 이번 세션에 학습하지 않아 없던 config.yaml 을 만들었어요 (내보내기용)")
+
+
 def openutau_dicts(langs, prefixed):
     """OpenUtau 사전들: 언어가 여럿이면 기호와 사전 음소에 '<언어>/' 접두사, 표현 예측기용 dsdict.yaml 은 기호 합집합"""
     import yaml
@@ -939,6 +955,7 @@ _onnxsim.simplify = _simplify_no_meta
     STATE["단계"] = "6/6 보이스뱅크 만들기"
     exp_log = os.path.join(WORK, "내보내기_출력.txt")
     for kind, name in (("acoustic", "Goa_ko_acoustic"), ("variance", "Goa_ko_variance")):
+        ensure_ckpt_config(name, exp_log)
         for attempt in range(2):
             try:
                 run([PY, "scripts/export.py", kind, "--exp", name], cwd=DS, logfile=exp_log,
