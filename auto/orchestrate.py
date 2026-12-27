@@ -111,9 +111,23 @@ def kernel_status(user, k):
     return "unknown:" + out.strip()[-200:]
 
 
+def latest_sha():
+    """Kaggle 에 올릴 코드 버전: main 의 최신 커밋. 이 실행이 몇 시간 감시하는 사이 main 에 올라간 수정도
+    다시 시도하는 세션에 바로 들어가게 (못 알아내면 이 실행이 시작된 커밋)"""
+    try:
+        r = subprocess.run(["git", "ls-remote", "origin", "refs/heads/main"], cwd=REPO_DIR, timeout=60,
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        sha = r.stdout.split()[0] if r.returncode == 0 and r.stdout.strip() else ""
+        if re.fullmatch(r"[0-9a-f]{40}", sha):
+            return sha
+    except Exception as e:
+        print("최신 커밋 확인 실패:", e, flush=True)
+    return SHA
+
+
 def push(user, dataset, plan, st, k, source):
     """세션 하나를 Kaggle 에 올려 실행 (k: a/b, source: 이어 받을 앞 세션 노트북 a/b 또는 None)"""
-    params = {"repo": REPO, "sha": SHA, "run_id": plan["run_id"], "session": st["session"],
+    params = {"repo": REPO, "sha": latest_sha(), "run_id": plan["run_id"], "session": st["session"],
               "langs": plan["langs"], "acoustic_steps": plan["acoustic_steps"], "variance_steps": plan["variance_steps"],
               "rvc_index_rate": plan.get("rvc_index_rate", 0.5), "rvc_protect": plan.get("rvc_protect", 0.33)}
     d = tempfile.mkdtemp()
