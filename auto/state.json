@@ -1,7 +1,7 @@
 {
  "run_id": "kej-01",
  "session": 2,
- "fail_count": 1,
+ "fail_count": 2,
  "history": [
   {
    "session": 1,
@@ -52,6 +52,16 @@
    "hours": 4.59,
    "time": "2026-12-28 08:44",
    "drive": "드라이브에 올림"
+  },
+  {
+   "session": 2,
+   "kernel": "b",
+   "result": "오류",
+   "acoustic_step": 60000,
+   "variance_step": 40000,
+   "hours": 4.15,
+   "time": "2026-12-28 12:59",
+   "drive": "드라이브에 올림"
   }
  ],
  "langs": "ko,en,ja",
@@ -60,10 +70,10 @@
  "status": "running",
  "kernel": "b",
  "source": "a",
- "pushed_at": 1798415099.8491752,
- "pushed": "2026-12-28 08:44",
- "message": "세션 2 오류 → 다시 시도 (1/2)",
- "updated": "2026-12-28 08:44",
+ "pushed_at": 1798430396.9875062,
+ "pushed": "2026-12-28 12:59",
+ "message": "세션 2 오류 → 다시 시도 (2/2)",
+ "updated": "2026-12-28 12:59",
  "acoustic_step": 60000,
  "variance_step": 40000,
  "last_error": "variance 내보내기 실패:\n         ^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/env/lib/python3.11/site-packages/click/core.py\", line 2054, in invoke\n    return _process_result(sub_ctx.command.invoke(sub_ctx))\n                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/env/lib/python3.11/site-packages/click/core.py\", line 1414, in invoke\n    return ctx.invoke(self.callback, **ctx.params)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/env/lib/python3.11/site-packages/click/core.py\", line 911, in invoke\n    return callback(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/DiffSinger/scripts/export.py\", line 224, in variance\n    exporter = DiffSingerVarianceExporter(\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/DiffSinger/deployment/exporters/variance_exporter.py\", line 47, in __init__\n    self.spk_map: dict = self.build_spk_map()\n                         ^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/DiffSinger/basics/base_exporter.py\", line 27, in build_spk_map\n    if hparams['use_spk_id']:\n       ~~~~~~~^^^^^^^^^^^^^^\nKeyError: 'use_spk_id'",
