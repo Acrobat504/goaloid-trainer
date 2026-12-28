@@ -1,7 +1,7 @@
 {
  "run_id": "kej-01",
  "session": 2,
- "fail_count": 2,
+ "fail_count": 3,
  "history": [
   {
    "session": 1,
@@ -62,21 +62,31 @@
    "hours": 4.15,
    "time": "2026-12-28 12:59",
    "drive": "드라이브에 올림"
+  },
+  {
+   "session": 2,
+   "kernel": "b",
+   "result": "오류",
+   "acoustic_step": 60000,
+   "variance_step": 40000,
+   "hours": 5.02,
+   "time": "2026-12-28 20:10",
+   "drive": "드라이브에 올림"
   }
  ],
  "langs": "ko,en,ja",
  "acoustic_target": 60000,
  "variance_target": 40000,
- "status": "running",
+ "status": "failed",
  "kernel": "b",
  "source": "a",
  "pushed_at": 1798430396.9875062,
  "pushed": "2026-12-28 12:59",
- "message": "세션 2 오류 → 다시 시도 (2/2)",
- "updated": "2026-12-28 12:59",
+ "message": "세션 2 이 3번 오류로 멈춤 — last_error 확인",
+ "updated": "2026-12-28 20:10",
  "acoustic_step": 60000,
  "variance_step": 40000,
- "last_error": "variance 내보내기 실패:\n         ^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/env/lib/python3.11/site-packages/click/core.py\", line 2054, in invoke\n    return _process_result(sub_ctx.command.invoke(sub_ctx))\n                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/env/lib/python3.11/site-packages/click/core.py\", line 1414, in invoke\n    return ctx.invoke(self.callback, **ctx.params)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/env/lib/python3.11/site-packages/click/core.py\", line 911, in invoke\n    return callback(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/DiffSinger/scripts/export.py\", line 224, in variance\n    exporter = DiffSingerVarianceExporter(\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/DiffSinger/deployment/exporters/variance_exporter.py\", line 47, in __init__\n    self.spk_map: dict = self.build_spk_map()\n                         ^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/DiffSinger/basics/base_exporter.py\", line 27, in build_spk_map\n    if hparams['use_spk_id']:\n       ~~~~~~~^^^^^^^^^^^^^^\nKeyError: 'use_spk_id'",
+ "last_error": "variance 내보내기 실패:\n  File \"/tmp/goa/env/lib/python3.11/site-packages/click/core.py\", line 1414, in invoke\n    return ctx.invoke(self.callback, **ctx.params)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/env/lib/python3.11/site-packages/click/core.py\", line 911, in invoke\n    return callback(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/goa/DiffSinger/scripts/export.py\", line 234, in variance\n    exporter.export(out)\n  File \"/tmp/goa/DiffSinger/deployment/exporters/variance_exporter.py\", line 118, in export\n    self.export_attachments(path)\n  File \"/tmp/goa/DiffSinger/deployment/exporters/variance_exporter.py\", line 164, in export_attachments\n    self.export_dictionaries(path)\n  File \"/tmp/goa/DiffSinger/basics/base_exporter.py\", line 67, in export_dictionaries\n    shutil.copy(pathlib.Path(hparams['work_dir']) / fn, path)\n  File \"/root/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/shutil.py\", line 431, in copy\n    copyfile(src, dst, follow_symlinks=follow_symlinks)\n  File \"/root/.local/share/uv/python/cpython-3.11.18-linux-x86_64-gnu/lib/python3.11/shutil.py\", line 256, in copyfile\n    with open(src, 'rb') as fsrc:\n         ^^^^^^^^^^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: 'checkpoints/Goa_ko_variance/dictionary-en.txt'",
  "quota_waits": 0,
  "retry_after": 1798341659.2955718,
  "last_good": "a"
